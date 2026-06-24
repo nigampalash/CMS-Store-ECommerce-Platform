@@ -1,0 +1,179 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id           String        @id @default(uuid())
+  name         String
+  email        String        @unique
+  phone        String?
+  passwordHash String
+  role         String        @default("STUDENT") // STUDENT, PARENT, CAMPUS_ADMIN, SUPER_ADMIN
+  campus       String?       // E.g., Gomti Nagar, Station Road, Kanpur Road, Aliganj
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  
+  students     StudentProfile[]
+  orders       Order[]
+  reviews      Review[]
+  bookings     UniformTrialBooking[]
+  auditLogs    AuditLog[]
+  inventoryLogs InventoryLog[]
+  notifications Notification[]
+  wishlist     Wishlist?
+}
+
+model StudentProfile {
+  id        String   @id @default(uuid())
+  parentId  String
+  parent    User     @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  name      String
+  rollNo    String?
+  class     String   // E.g., Nursery, KG, Class 1, Class 7, etc.
+  campus    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Category {
+  id          String    @id @default(uuid())
+  name        String    @unique
+  slug        String    @unique
+  products    Product[]
+  createdAt   DateTime  @default(now())
+}
+
+model Product {
+  id           String       @id @default(uuid())
+  title        String
+  description  String
+  price        Float
+  imageUrls    String
+  stock        Int          @default(0)
+  SKU          String       @unique
+  size         String?      // E.g., XS, S, M, L, XL or standard shoe size "8"
+  gender       String       @default("UNISEX")
+  classRange   String?      // E.g., Nursery, KG, Class 1-5, Class 6-12
+  campus       String?      // E.g. "Gomti Nagar", or null for universal
+  categoryId   String
+  category     Category     @relation(fields: [categoryId], references: [id])
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  orderItems   OrderItem[]
+  reviews      Review[]
+  inventoryLogs InventoryLog[]
+}
+
+model Order {
+  id                 String        @id @default(uuid())
+  userId             String
+  user               User          @relation(fields: [userId], references: [id])
+  totalAmount        Float
+  paymentStatus      String        @default("PENDING")
+  orderStatus        String        @default("PLACED")
+  paymentMethod      String        @default("COD") // COD, RAZORPAY
+  razorpayOrderId    String?       @unique
+  razorpayPaymentId  String?       @unique
+  deliveryType       String        @default("CAMPUS_PICKUP")
+  targetCampus       String?       // Selected campus for pickup
+  deliveryAddress    String?       // Address for shipping
+  trackingCode       String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  items              OrderItem[]
+}
+
+model OrderItem {
+  id           String   @id @default(uuid())
+  orderId      String
+  order        Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId    String
+  product      Product  @relation(fields: [productId], references: [id])
+  quantity     Int
+  price        Float
+  selectedSize String?
+}
+
+model Coupon {
+  id             String    @id @default(uuid())
+  code           String    @unique
+  discountType   String    // PERCENTAGE, FIXED
+  value          Float
+  expiryDate     DateTime
+  minOrderAmount Float     @default(0)
+  isActive       Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+}
+
+model Review {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  rating    Int      @default(5)
+  comment   String?
+  createdAt DateTime @default(now())
+}
+
+model Wishlist {
+  id         String   @id @default(uuid())
+  userId     String   @unique
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productIds String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model InventoryLog {
+  id              String   @id @default(uuid())
+  productId       String
+  product         Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  campus          String
+  quantityChanged Int
+  type            String   // RESTOCK, SALE, ADJUSTMENT
+  adminId         String
+  admin           User     @relation(fields: [adminId], references: [id])
+  createdAt       DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  type      String   // EMAIL, SMS, PUSH
+  createdAt DateTime @default(now())
+}
+
+model UniformTrialBooking {
+  id              String        @id @default(uuid())
+  parentId        String
+  parent          User          @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  studentName     String
+  campus          String
+  appointmentDate DateTime
+  appointmentTime String
+  status          String        @default("PENDING")
+  notes           String?
+  createdAt       DateTime      @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  action    String
+  details   String
+  ipAddress String?
+  createdAt DateTime @default(now())
+}

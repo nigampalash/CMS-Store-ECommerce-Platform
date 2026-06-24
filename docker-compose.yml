@@ -1,0 +1,112 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: cms-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: cms_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - cms-network
+
+  redis:
+    image: redis:alpine
+    container_name: cms-redis
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    networks:
+      - cms-network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: cms-backend
+    restart: always
+    ports:
+      - "5000:5000"
+    environment:
+      - NODE_ENV=development
+      - PORT=5000
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/cms_db?schema=public
+      - REDIS_URL=redis://redis:6379
+      - JWT_SECRET=cms_store_secret_jwt_key_2026
+      - JWT_REFRESH_SECRET=cms_store_refresh_secret_jwt_key_2026
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-dummy_key}
+      - RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID:-dummy_razor_id}
+      - RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET:-dummy_razor_secret}
+      - RESEND_API_KEY=${RESEND_API_KEY:-dummy_resend_key}
+      - TWILIO_ACCOUNT_SID=${TWILIO_ACCOUNT_SID:-dummy_twilio_sid}
+      - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN:-dummy_twilio_token}
+      - TWILIO_FROM_NUMBER=${TWILIO_FROM_NUMBER:-+1234567890}
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - cms-network
+
+  admin-panel:
+    build:
+      context: ./admin
+      dockerfile: Dockerfile
+    container_name: cms-admin-panel
+    restart: always
+    ports:
+      - "3001:3001"
+    environment:
+      - VITE_API_URL=/api
+    depends_on:
+      - backend
+    networks:
+      - cms-network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: cms-frontend
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=/api
+      - NEXT_SERVER_API_URL=http://backend:5000/api
+    depends_on:
+      - backend
+    networks:
+      - cms-network
+
+  nginx:
+    build:
+      context: ./nginx
+      dockerfile: Dockerfile
+    container_name: cms-nginx-proxy
+    restart: always
+    ports:
+      - "5340:80"
+    depends_on:
+      - frontend
+      - admin-panel
+      - backend
+    networks:
+      - cms-network
+
+volumes:
+  pgdata:
+    driver: local
+  redisdata:
+    driver: local
+
+networks:
+  cms-network:
+    driver: bridge

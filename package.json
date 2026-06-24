@@ -1,0 +1,13 @@
+{
+  "name": "cms-store-monorepo",
+  "version": "1.0.0",
+  "description": "CMS Store eCommerce platform monorepo",
+  "private": true,
+  "scripts": {
+    "dev:backend": "npm run dev --prefix backend",
+    "dev:frontend": "npm run dev --prefix frontend",
+    "dev:admin": "npm run dev --prefix admin",
+    "docker:up": "docker-compose up --build",
+    "docker:down": "docker-compose down"
+  }
+}
